@@ -1,0 +1,216 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User companion preferences and current emotional state with Anita.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's display name."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["Hinglish", "Hindi", "English"],
+          "description": "Preferred conversation language with Anita."
+        },
+        "anitaPersonaTone": {
+          "type": "string",
+          "enum": ["Warm & Caring", "Cheerful Bestie", "Calm Listener"],
+          "description": "Anita's companion tone."
+        },
+        "currentMood": {
+          "type": "string",
+          "enum": ["HAPPY", "EXCITED", "CALM", "SAD", "STRESSED", "ANXIOUS", "TIRED", "GRATEFUL", "LONELY"],
+          "description": "User's most recently tracked emotion."
+        },
+        "anitaFeeling": {
+          "type": "string",
+          "enum": ["WARM", "CELEBRATING", "COMFORTING", "ATTENTIVE", "CHEERFUL", "GENTLE"],
+          "description": "Anita's current empathetic emotional state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "preferredLanguage",
+        "anitaPersonaTone",
+        "currentMood",
+        "anitaFeeling",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "A message in the empathetic conversation between the user and Anita.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["USER", "ANITA"],
+          "description": "Message author."
+        },
+        "text": {
+          "type": "string",
+          "description": "Message content."
+        },
+        "detectedEmotion": {
+          "type": "string",
+          "enum": ["HAPPY", "EXCITED", "CALM", "SAD", "STRESSED", "ANXIOUS", "TIRED", "GRATEFUL", "LONELY", "NEUTRAL"],
+          "description": "Detected user sentiment/emotion."
+        },
+        "anitaFeeling": {
+          "type": "string",
+          "enum": ["WARM", "CELEBRATING", "COMFORTING", "ATTENTIVE", "CHEERFUL", "GENTLE"],
+          "description": "Anita's expressed feeling for this message."
+        },
+        "supportType": {
+          "type": "string",
+          "enum": ["SUPPORTIVE", "CELEBRATORY", "REFLECTIVE", "CHECK_IN"],
+          "description": "Style of Anita's response."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["CHAT", "CAMERA_CHECK", "STUDIO"],
+          "description": "Feature origin of the message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when message was sent."
+        }
+      },
+      "required": [
+        "userId",
+        "sender",
+        "text",
+        "detectedEmotion",
+        "anitaFeeling",
+        "supportType",
+        "source",
+        "createdAt"
+      ]
+    },
+    "MoodEntry": {
+      "title": "MoodEntry",
+      "description": "Logged emotional check-in from chat sentiment, camera expression scan, or manual reflection.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "emotion": {
+          "type": "string",
+          "enum": ["HAPPY", "EXCITED", "CALM", "SAD", "STRESSED", "ANXIOUS", "TIRED", "GRATEFUL", "LONELY"],
+          "description": "Tracked user mood."
+        },
+        "intensity": {
+          "type": "integer",
+          "description": "Emotion intensity from 1 to 10."
+        },
+        "anitaFeeling": {
+          "type": "string",
+          "enum": ["WARM", "CELEBRATING", "COMFORTING", "ATTENTIVE", "CHEERFUL", "GENTLE"],
+          "description": "Anita's empathetic feeling response."
+        },
+        "note": {
+          "type": "string",
+          "description": "Context or reflection note."
+        },
+        "anitaResponse": {
+          "type": "string",
+          "description": "Anita's supportive or celebratory message."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["CHAT_AUTO", "CAMERA_CHECK", "MANUAL"],
+          "description": "How the mood entry was recorded."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the mood entry."
+        }
+      },
+      "required": [
+        "userId",
+        "emotion",
+        "intensity",
+        "anitaFeeling",
+        "note",
+        "anitaResponse",
+        "source",
+        "createdAt"
+      ]
+    },
+    "SharedMemory": {
+      "title": "SharedMemory",
+      "description": "Important personal life note or preference Anita remembers about the user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Memory text."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["FEELING", "LIFE", "GOAL", "FAVORITE"],
+          "description": "Category of shared memory."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when saved."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user Anita companion profile and latest emotional state."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Persistent conversation history with emotion & Anita feeling metadata."
+    },
+    "/users/{userId}/mood_entries/{entryId}": {
+      "schema": { "$ref": "#/entities/MoodEntry" },
+      "description": "Mood and tension check-in journal entries."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/SharedMemory" },
+      "description": "Personal memories Anita remembers for the user."
+    }
+  }
+}

@@ -1,0 +1,144 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidEmotion(val) {
+      return val in ['HAPPY', 'EXCITED', 'CALM', 'SAD', 'STRESSED', 'ANXIOUS', 'TIRED', 'GRATEFUL', 'LONELY', 'NEUTRAL'];
+    }
+
+    function isValidMoodEmotion(val) {
+      return val in ['HAPPY', 'EXCITED', 'CALM', 'SAD', 'STRESSED', 'ANXIOUS', 'TIRED', 'GRATEFUL', 'LONELY'];
+    }
+
+    function isValidAnitaFeeling(val) {
+      return val in ['WARM', 'CELEBRATING', 'COMFORTING', 'ATTENTIVE', 'CHEERFUL', 'GENTLE'];
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.preferredLanguage in ['Hinglish', 'Hindi', 'English'] &&
+             data.anitaPersonaTone in ['Warm & Caring', 'Cheerful Bestie', 'Calm Listener'] &&
+             isValidMoodEmotion(data.currentMood) &&
+             isValidAnitaFeeling(data.anitaFeeling) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.sender in ['USER', 'ANITA'] &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 4000 &&
+             isValidEmotion(data.detectedEmotion) &&
+             isValidAnitaFeeling(data.anitaFeeling) &&
+             data.supportType in ['SUPPORTIVE', 'CELEBRATORY', 'REFLECTIVE', 'CHECK_IN'] &&
+             data.source in ['CHAT', 'CAMERA_CHECK', 'STUDIO'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMoodEntry(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidMoodEmotion(data.emotion) &&
+             data.intensity is int && data.intensity >= 1 && data.intensity <= 10 &&
+             isValidAnitaFeeling(data.anitaFeeling) &&
+             data.note is string && data.note.size() <= 500 &&
+             data.anitaResponse is string && data.anitaResponse.size() >= 1 && data.anitaResponse.size() <= 1000 &&
+             data.source in ['CHAT_AUTO', 'CAMERA_CHECK', 'MANUAL'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidMemory(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category in ['FEELING', 'LIFE', 'GOAL', 'FAVORITE'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'preferredLanguage', 'anitaPersonaTone', 'currentMood', 'anitaFeeling', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'preferredLanguage', 'anitaPersonaTone', 'currentMood', 'anitaFeeling', 'createdAt', 'updatedAt']) &&
+                       isValidUserProfile(incoming(), userId);
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'anitaPersonaTone', 'currentMood', 'anitaFeeling', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(messageId) &&
+                         incoming().keys().hasAll(['userId', 'sender', 'text', 'detectedEmotion', 'anitaFeeling', 'supportType', 'source', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'sender', 'text', 'detectedEmotion', 'anitaFeeling', 'supportType', 'source', 'createdAt']) &&
+                         isValidMessage(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+
+      match /mood_entries/{entryId} {
+        allow get: if isOwner(userId) && isValidId(entryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         incoming().keys().hasAll(['userId', 'emotion', 'intensity', 'anitaFeeling', 'note', 'anitaResponse', 'source', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'emotion', 'intensity', 'anitaFeeling', 'note', 'anitaResponse', 'source', 'createdAt']) &&
+                         isValidMoodEntry(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(entryId) &&
+                         isValidMoodEntry(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['emotion', 'intensity', 'note']);
+        allow delete: if isOwner(userId) && isValidId(entryId);
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'category', 'createdAt']) &&
+                         isValidMemory(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(memoryId) &&
+                         isValidMemory(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category']);
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+    }
+  }
+}

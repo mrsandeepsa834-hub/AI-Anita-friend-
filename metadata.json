@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Anita",
+  "description": "Your warm AI friend with emotion \u0026 mood tracking, empathetic chat, and shared memories.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
